@@ -103,7 +103,7 @@ revoke all on function private.claims_before_insert() from public, authenticated
 -- Records a bill Finance has already paid: a paid claim against the budget and category, and its
 -- payout entry on the account it was paid from, dated the day it was paid. Files are optional and
 -- must be the caller's own uploads. p_submission_id comes from the form, so a retried request
--- can't record it twice. Returns the claim's id.
+-- can't record it twice: it gets the payment already saved. Returns the claim's id.
 -- ---------------------------------------------------------------------------------------------
 create function public.record_direct_payment(p_budget uuid, p_category uuid, p_vendor text, p_description text,
   p_amount_cents bigint, p_paid_on date, p_by_card boolean, p_account uuid, p_reference text,
@@ -170,13 +170,22 @@ begin
       description, amount_cents, expense_date, vendor_name, attachment_paths, payment_reference, submission_id,
       direct, paid_by_card, created_at, updated_at)
     values ('invoice', 'paid', v_me.id, v_me.name, v_budget.division_id, v_budget.id, p_category,
-      v_desc, p_amount_cents, p_paid_on, v_vendor, v_paths, v_ref, p_submission_id,
+      v_desc, p_amount_cents, null, v_vendor, v_paths, v_ref, p_submission_id,
       true, p_by_card, now(), now())
     returning id into v_claim;
   exception when unique_violation then
-    raise exception 'This payment has already been recorded.';
+    -- The same form sent again (its answer was lost, say): this submission is already saved, so
+    -- answer with it rather than record it twice or refuse. Another claim with this id is an error.
+    select c.id into v_claim from public.claims c
+     where c.claimant_id = v_me.id and c.submission_id = p_submission_id and c.direct;
+    if v_claim is null then
+      raise exception 'This payment has already been recorded.';
+    end if;
+    return v_claim;
   end;
-  -- claims_after_insert has logged it as submitted (recorded) now; it was paid on p_paid_on.
+  -- claims_after_insert has logged it as submitted (recorded) now; it was paid on p_paid_on, which
+  -- its 'paid' event and payout entry keep (no expense_date: a Bank correction of the date moves
+  -- both, as edit_bank_entry does, and an expense_date would hold it back).
   insert into public.claim_events (claim_id, actor_id, actor_name, action, note, at)
   values (v_claim, v_me.id, v_me.name, 'paid', case when p_by_card then 'Debit card · ' else 'Bank transfer · ' end || v_ref,
     private.on_day(now(), p_paid_on));

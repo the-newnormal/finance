@@ -139,7 +139,8 @@ export default async function ClaimPage({ params, searchParams }: PageProps<"/cl
                 {claim.direct ? (
                   <>
                     <Item label="Paid to">{claim.vendor_name}</Item>
-                    <Item label="Date paid">{claim.expense_date ? formatDate(claim.expense_date) : "—"}</Item>
+                    {/* Its 'paid' event, which a Bank correction of the date moves too (0014). */}
+                    <Item label="Date paid">{formatDate(((events.data ?? []) as ClaimEvent[]).findLast((e) => e.action === "paid")?.at)}</Item>
                   </>
                 ) : claim.kind === "invoice" ? (
                   <>

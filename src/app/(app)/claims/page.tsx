@@ -32,7 +32,8 @@ export default async function MyClaimsPage() {
   };
   const pending = sum((c) => c.status === "pending_review" || c.status === "pending_finance");
   const toBePaid = sum((c) => c.status === "approved");
-  const paid = sum((c) => c.status === "paid" && c.kind === "reimbursement");
+  // Paid by card (0014) means the card paid the shop: nothing was sent to the claimant.
+  const paid = sum((c) => c.status === "paid" && c.kind === "reimbursement" && !c.paid_by_card);
 
   return (
     <>

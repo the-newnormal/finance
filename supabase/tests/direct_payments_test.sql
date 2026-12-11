@@ -95,8 +95,8 @@ select results_eq(
             payout_type is null, cardinality(attachment_paths), expense_date::text, payment_reference
      from public.claims where description = 'D Canva monthly' $$,
   $$ values ('invoice', 'paid', 'D Fin', 'Canva', '0e200000-0000-4000-8000-000000000001', true, true, false,
-             true, 0, '2026-02-01', 'CARD-0001') $$,
-  'it is a paid invoice, recorded by Finance, paid by card, with no payout details or files yet');
+             true, 0, null, 'CARD-0001') $$,
+  'it is a paid invoice, recorded by Finance, paid by card, with no payout details or files yet (its paid date is its payment''s)');
 select results_eq($$ select amount_cents, entry_date::text, kind::text from public.bank_entries
      where claim_id = pg_temp.claim('D Canva monthly') $$,
   $$ values (-1500::bigint, '2026-02-01', 'payout') $$, 'its payout comes off the account on the paid date');
@@ -105,8 +105,10 @@ select is((select paid_cents from public.guideline_totals where budget_id = '0e4
   'and it counts against the guideline');
 select results_eq($$ select action, note from public.claim_events where claim_id = pg_temp.claim('D Canva monthly') order by at, id $$,
   $$ values ('paid', 'Debit card · CARD-0001'), ('submitted', null) $$, 'its history shows it paid by card, then recorded');
-select throws_ok($$ select pg_temp.pay('D Canva monthly', p_submission => '0e600000-0000-4000-8000-000000000001') $$,
-  'P0001', 'This payment has already been recorded.', 'a retried request doesn''t record it twice');
+select is(pg_temp.pay('D Canva monthly', p_submission => '0e600000-0000-4000-8000-000000000001'), pg_temp.claim('D Canva monthly'),
+  'a retried request gets the payment already saved');
+select is((select count(*) from public.bank_entries where claim_id = pg_temp.claim('D Canva monthly')), 1::bigint,
+  'and doesn''t pay it twice');
 
 select lives_ok($$ select pg_temp.pay('D Zoom yearly', false, p_paths => array['0e100000-0000-4000-8000-000000000001/x/r.pdf']) $$,
   'Finance records a bank transfer with its receipt');
@@ -114,6 +116,13 @@ select results_eq($$ select paid_by_card, attachment_paths from public.claims wh
   $$ values (false, array['0e100000-0000-4000-8000-000000000001/x/r.pdf']) $$, 'not by card, and with its file');
 select lives_ok($$ select pg_temp.pay('D reserve sub', p_budget => (select id from public.budgets where is_reserve)) $$,
   'Finance can pay a bill from the reserve');
+
+-- A Bank correction of its paid date, earlier or later, moves the date its history shows.
+select lives_ok($$ select public.edit_bank_entry((select id from public.bank_entries where claim_id = pg_temp.claim('D Canva monthly')),
+  null, null, '2026-01-15', null, null, 'Card statement date') $$, 'Finance corrects its paid date to an earlier day');
+select is((select (at at time zone 'Asia/Singapore')::date::text from public.claim_events
+    where claim_id = pg_temp.claim('D Canva monthly') and action = 'paid'), '2026-01-15',
+  'its paid date moves with the payout entry');
 
 -- ---------- the division's lead sees it, the volunteer doesn't ----------
 select pg_temp.login('0e100000-0000-4000-8000-000000000002');

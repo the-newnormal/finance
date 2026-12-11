@@ -32,6 +32,9 @@ export function DirectForm({ uid, today, budgets, provisions, categories, accoun
   const [byCard, setByCard] = useState(true);
   const [account, setAccount] = useState(accounts.length === 1 ? accounts[0].id : "");
   const [files, setFiles] = useState<File[]>([]);
+  // While chosen files are being converted (HEIC to JPEG), the picker and Record payment wait, so a
+  // second pick can't overrun the 5-file limit and the payment can't be saved without them.
+  const [attaching, setAttaching] = useState(false);
 
   const provided = new Set(provisions.filter((p) => p.budget_id === budget).map((p) => p.category_id));
   const budgetCategories = categories.filter((c) => provided.has(c.id));
@@ -39,19 +42,27 @@ export function DirectForm({ uid, today, budgets, provisions, categories, accoun
   async function addFiles(list: FileList | null) {
     setError(null);
     const chosen = Array.from(list ?? []);
+    if (!chosen.length || attaching) return;
     if (files.length + chosen.length > 5) return setError("Attach at most 5 files.");
-    const ready: File[] = [];
-    for (const f of chosen) {
-      // HEIC photos become JPEGs first (src/lib/receipt-upload.ts).
-      let file: File;
-      try { file = await uploadable(f); }
-      catch { return setError(`${f.name} couldn't be converted to a JPEG. Attach a screenshot of it instead.`); }
-      if (!ACCEPTED.includes(file.type) || file.size > 10 * 1024 * 1024) {
-        return setError(`${f.name} isn't a JPEG, PNG, GIF, WebP, HEIC or PDF under 10 MB.`);
+    setAttaching(true);
+    try {
+      const ready: File[] = [];
+      for (const f of chosen) {
+        // HEIC photos become JPEGs first (src/lib/receipt-upload.ts).
+        let file: File;
+        try { file = await uploadable(f); }
+        catch { return setError(`${f.name} couldn't be converted to a JPEG. Attach a screenshot of it instead.`); }
+        if (!ACCEPTED.includes(file.type) || file.size > 10 * 1024 * 1024) {
+          return setError(`${f.name} isn't a JPEG, PNG, GIF, WebP, HEIC or PDF under 10 MB.`);
+        }
+        ready.push(file);
       }
-      ready.push(file);
+      // Checked again against the files as they are now (the picker is disabled meanwhile, so this
+      // is a backstop).
+      setFiles((current) => (current.length + ready.length > 5 ? current : [...current, ...ready]));
+    } finally {
+      setAttaching(false);
     }
-    setFiles((current) => [...current, ...ready]);
   }
 
   // Uploads the files to Finance's own folder, then records the payment with them.
@@ -150,10 +161,10 @@ export function DirectForm({ uid, today, budgets, provisions, categories, accoun
               </div>
             ))}
             {files.length < 5 && (
-              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-ink/25 bg-canvas/60 px-4 py-4 text-sm hover:bg-canvas">
+              <label aria-disabled={attaching} className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-ink/25 bg-canvas/60 px-4 py-4 text-sm hover:bg-canvas aria-disabled:pointer-events-none aria-disabled:opacity-50">
                 <Paperclip className="size-4 text-brand-deep" />
-                <span className="font-medium">Add receipts</span>
-                <input type="file" multiple accept={ACCEPT_ATTR} className="sr-only"
+                <span className="font-medium">{attaching ? "Preparing files…" : "Add receipts"}</span>
+                <input type="file" multiple accept={ACCEPT_ATTR} className="sr-only" disabled={attaching}
                   onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }} />
               </label>
             )}
@@ -161,7 +172,9 @@ export function DirectForm({ uid, today, budgets, provisions, categories, accoun
           </div>
 
           <div className="sm:col-span-2">
-            <Button type="submit" disabled={pending || !accounts.length}>{pending ? "Saving…" : "Record payment"}</Button>
+            <Button type="submit" disabled={pending || attaching || !accounts.length}>
+              {pending ? "Saving…" : attaching ? "Preparing files…" : "Record payment"}
+            </Button>
           </div>
         </form>
       </CardContent>
