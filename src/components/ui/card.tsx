@@ -16,6 +16,8 @@ export function CardTitle({ className, ...props }: React.HTMLAttributes<HTMLHead
 export function CardDescription({ className, ...props }: React.HTMLAttributes<HTMLParagraphElement>) {
   return <p className={cn("text-sm text-ink-soft", className)} {...props} />;
 }
+// Under a CardHeader, the header's padding is the space above; a card without one (a form, a
+// summary) gets the same padding on top as on its sides.
 export function CardContent({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("p-5 pt-0 sm:p-6 sm:pt-0", className)} {...props} />;
+  return <div className={cn("p-5 pt-0 first:pt-5 sm:p-6 sm:pt-0 sm:first:pt-6", className)} {...props} />;
 }

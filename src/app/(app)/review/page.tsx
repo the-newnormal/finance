@@ -5,6 +5,7 @@ import { fetchAll, ROW_COLUMNS, withNames } from "@/lib/claims";
 import { requireReviewer } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { isFinance } from "@/lib/types";
+import { Stack } from "@/components/layout";
 
 export const metadata = { title: "Review" };
 
@@ -26,7 +27,7 @@ export default async function ReviewPage() {
   return (
     <>
       <PageHeader title="Review" description="Claims waiting on you, oldest first." />
-      <div className="grid gap-6">
+      <Stack>
         {finance && (
           <Card>
             <CardHeader>
@@ -45,7 +46,7 @@ export default async function ReviewPage() {
           </CardHeader>
           <CardContent><ClaimsTable claims={reviewQueue} showClaimant empty="You're all caught up." /></CardContent>
         </Card>
-      </div>
+      </Stack>
     </>
   );
 }

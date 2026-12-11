@@ -3,7 +3,8 @@ import Link from "next/link";
 import { ClaimsTable } from "@/components/claims-table";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Figure, Stack } from "@/components/layout";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { fetchAll, ROW_COLUMNS, withNames } from "@/lib/claims";
 import { formatSGD } from "@/lib/money";
 import { requireMember } from "@/lib/session";
@@ -42,26 +43,23 @@ export default async function MyClaimsPage() {
         description="Submit claims for things you've paid for on Normal's behalf and follow them until you're reimbursed."
         action={<Button asChild size="lg"><Link href="/claims/new"><Plus /> New claim</Link></Button>}
       />
-      <div className="mb-6 grid gap-3 sm:grid-cols-3">
-        <Stat label="Being reviewed" value={pending.total} sub={`${pending.count} claim${pending.count === 1 ? "" : "s"}`} />
-        <Stat label="Approved, awaiting disbursement" value={toBePaid.total} sub={`${toBePaid.count} claim${toBePaid.count === 1 ? "" : "s"}`} />
-        <Stat label="Reimbursed to date" value={paid.total} />
-      </div>
-      <Card>
-        <CardContent className="pt-4 sm:pt-4">
-          <ClaimsTable claims={claims} empty="You haven't submitted any claims yet." />
-        </CardContent>
-      </Card>
+      <Stack>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Stat label="Being reviewed" value={pending.total} sub={`${pending.count} claim${pending.count === 1 ? "" : "s"}`} />
+          <Stat label="Approved, awaiting disbursement" value={toBePaid.total} sub={`${toBePaid.count} claim${toBePaid.count === 1 ? "" : "s"}`} />
+          <Stat label="Reimbursed to date" value={paid.total} />
+        </div>
+        <Card>
+          <CardHeader><CardTitle>Your claims</CardTitle></CardHeader>
+          <CardContent>
+            <ClaimsTable claims={claims} empty="You haven't submitted any claims yet." />
+          </CardContent>
+        </Card>
+      </Stack>
     </>
   );
 }
 
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
-  return (
-    <Card className="p-5">
-      <div className="text-xs uppercase tracking-wide text-ink-soft">{label}</div>
-      <div className="mt-1 font-serif text-2xl font-semibold tabular-nums">{value}</div>
-      {sub && <div className="text-xs text-ink-soft">{sub}</div>}
-    </Card>
-  );
+  return <Card><CardContent><Figure size="md" label={label} value={value} sub={sub} /></CardContent></Card>;
 }

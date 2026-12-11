@@ -10,6 +10,7 @@ import { formatSGD } from "@/lib/money";
 import { requireFinance } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { STATUS_LABEL, type Budget, type ClaimStatus, type Division } from "@/lib/types";
+import { Stack } from "@/components/layout";
 
 export const metadata = { title: "Disbursements" };
 
@@ -38,15 +39,15 @@ export default async function PayoutsPage() {
         title="Disbursements"
         description="Approved claims waiting to be disbursed. Open one for its PayNow QR code, make the transfer (or pay with Normal's debit card), then record the disbursement and its bank reference."
         action={
-          <div className="flex flex-wrap gap-2">
+          <>
             <Button asChild><Link href="/payouts/direct">Record a direct payment</Link></Button>
             <Button asChild variant="outline"><Link href="/payouts/missing">Missing attachments{missing.count ? ` (${missing.count})` : ""}</Link></Button>
             <Button asChild variant="outline"><Link href="/payouts/import">Import past claims</Link></Button>
             <Button asChild variant="outline"><a href="#export">Export claims (CSV)</a></Button>
-          </div>
+          </>
         }
       />
-      <div className="grid gap-6">
+      <Stack>
         <Card>
           <CardHeader>
             <CardTitle>Reimbursements · {total(reimbursements)}</CardTitle>
@@ -59,7 +60,7 @@ export default async function PayoutsPage() {
           <CardContent><ClaimsTable claims={invoices} showClaimant empty="No invoices waiting." /></CardContent>
         </Card>
         <ExportCard today={singaporeToday()} divisions={byName(divisions)} budgets={byName(budgets)} />
-      </div>
+      </Stack>
     </>
   );
 }

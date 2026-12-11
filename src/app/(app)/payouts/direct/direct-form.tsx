@@ -84,7 +84,7 @@ export function DirectForm({ uid, today, budgets, provisions, categories, accoun
 
   return (
     <Card>
-      <CardContent className="pt-6">
+      <CardContent>
         <form
           className="grid gap-4 sm:grid-cols-2"
           onSubmit={(e) => {

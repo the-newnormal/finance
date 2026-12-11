@@ -1,5 +1,6 @@
 import { BudgetBar } from "@/components/budget-bar";
 import { ClaimsTable } from "@/components/claims-table";
+import { EmptyState, Figure, Split, Stack } from "@/components/layout";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TBody, TD, TH, THead } from "@/components/ui/table";
@@ -48,26 +49,23 @@ export default async function ReservePage() {
   return (
     <>
       <PageHeader title="Reserve" description="A perpetual budget outside every division. Only Finance can see it, add to it or claim against it." />
-      <Card className="mb-6 p-6">
-        <div className="mb-4 grid gap-4 sm:grid-cols-2">
-          <div>
-            <div className="text-xs uppercase tracking-wide text-ink-soft">In reserve</div>
-            <div className={`font-serif text-3xl font-semibold tabular-nums ${available < 0 ? "text-danger" : ""}`}>{formatSGD(available)}</div>
-          </div>
-          <div className="sm:text-right">
-            <div className="text-xs uppercase tracking-wide text-ink-soft">On loan</div>
-            <div className="font-serif text-3xl font-semibold tabular-nums">{formatSGD(lent)}</div>
-          </div>
+      <Stack>
+      <Card>
+        <CardContent className="grid gap-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Figure label="In reserve" value={formatSGD(available)} valueClassName={available < 0 ? "text-danger" : undefined} />
+          <Figure label="On loan" value={formatSGD(lent)} className="sm:text-right" />
         </div>
         {/* Out of everything added: disbursed, approved, and on loan to budgets until repaid; what's left is in reserve. */}
         <BudgetBar allocated={funded} committed={Number(reserve.approved_cents)} spent={Number(reserve.paid_cents)} loaned={Number(reserve.lent_out_cents)} />
-        <p className="mt-3 text-xs text-ink-soft">
+        <p className="text-xs text-ink-soft">
           {formatSGD(funded)} added in total{Number(reserve.pending_cents) > 0 && ` · ${formatSGD(Number(reserve.pending_cents))} awaiting approval`}.
           Money leaves the reserve only through a claim or a loan to a budget. Claim against it by choosing <strong>Reserve</strong> as the budget on a new claim; lend to a budget from that budget&rsquo;s page.
         </p>
+        </CardContent>
       </Card>
       {owing.length > 0 && (
-        <Card className="mb-6">
+        <Card>
           <CardHeader>
             <CardTitle>On loan</CardTitle>
             <CardDescription>Budgets that still owe the reserve.</CardDescription>
@@ -85,8 +83,8 @@ export default async function ReservePage() {
         </Card>
       )}
 
-      <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="grid content-start gap-6">
+      <Split>
+        <Stack>
           <Card>
             <CardHeader><CardTitle>Claims</CardTitle></CardHeader>
             <CardContent><ClaimsTable claims={claims} showClaimant empty="No claims against the reserve yet." /></CardContent>
@@ -95,7 +93,7 @@ export default async function ReservePage() {
             <CardHeader><CardTitle>Additions</CardTitle></CardHeader>
             <CardContent>
               {additions.length === 0 ? (
-                <p className="px-1 py-8 text-center text-sm text-ink-soft">Nothing added yet.</p>
+                <EmptyState>Nothing added yet.</EmptyState>
               ) : (
                 <Table>
                   <THead><tr><TH>Date</TH><TH>Note</TH><TH>By</TH><TH className="text-right">Amount</TH><TH /></tr></THead>
@@ -117,15 +115,16 @@ export default async function ReservePage() {
               )}
             </CardContent>
           </Card>
-        </div>
-        <Card className="content-start">
+        </Stack>
+        <Card>
           <CardHeader>
             <CardTitle>Add to the reserve</CardTitle>
             <CardDescription>Money in only, and never edited or deleted. Money leaves the reserve only through a claim or a loan.</CardDescription>
           </CardHeader>
           <CardContent><ReserveForm today={singaporeToday()} /></CardContent>
         </Card>
-      </div>
+      </Split>
+      </Stack>
     </>
   );
 }

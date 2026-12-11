@@ -1,5 +1,4 @@
-import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
+import { BackLink, EmptyState, Figure, Split, Stack } from "@/components/layout";
 import { notFound } from "next/navigation";
 import { BudgetBar } from "@/components/budget-bar";
 import { ClaimsTable } from "@/components/claims-table";
@@ -53,24 +52,25 @@ export default async function BudgetPage({ params }: PageProps<"/budgets/[budget
 
   return (
     <>
-      <Link href="/budgets" className="mb-4 inline-flex items-center gap-1.5 text-sm text-ink-soft hover:text-ink"><ArrowLeft className="size-4" /> Budgets</Link>
+      <BackLink href="/budgets">Budgets</BackLink>
       <PageHeader title={budget.name}
         description={`${budget.kind === "event" ? "Event" : "General"}${budget.active ? "" : " · Closed"} · ${formatSGD(Number(budget.guideline_cents))} in guidelines · ${formatSGD(Number(budget.pending_cents))} awaiting approval`} />
-      <Card className="mb-6 p-5">
-        <BudgetBar allocated={Number(budget.guideline_cents)} committed={Number(budget.approved_cents)} spent={Number(budget.paid_cents)} />
+      <Stack>
+      <Card>
+        <CardContent>
+          <BudgetBar allocated={Number(budget.guideline_cents)} committed={Number(budget.approved_cents)} spent={Number(budget.paid_cents)} />
+        </CardContent>
       </Card>
       {!budget.is_reserve && (
-        <div className="mb-6 grid gap-6 [&>*]:min-w-0 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <Card className="content-start">
+        <Split>
+          <Card>
             <CardHeader>
               <CardTitle>Funding</CardTitle>
               <CardDescription>Grants received and loans from the reserve, less repayments and approved and disbursed claims.</CardDescription>
             </CardHeader>
-            <CardContent className="grid gap-5">
-              <div className={`rounded-xl border p-4 ${available < 0 ? "border-danger/40 bg-danger/5" : "border-line"}`}>
-                <div className="text-xs uppercase tracking-wide text-ink-soft">Available to spend</div>
-                <div className={`font-serif text-3xl font-semibold tabular-nums ${available < 0 ? "text-danger" : ""}`}>{formatSGD(available)}</div>
-              </div>
+            <CardContent className="grid gap-4">
+              <Figure label="Available to spend" value={formatSGD(available)} valueClassName={available < 0 ? "text-danger" : undefined}
+                className={`rounded-xl border p-4 ${available < 0 ? "border-danger/40 bg-danger/5" : "border-line"}`} />
               <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
                 {funding.map(([label, cents]) => (
                   <div key={label}>
@@ -82,7 +82,7 @@ export default async function BudgetPage({ params }: PageProps<"/budgets/[budget
               <div>
                 <h3 className="mb-2 text-sm font-medium">History</h3>
                 {funds.length === 0 ? (
-                  <p className="text-sm text-ink-soft">No grants or loans yet.</p>
+                  <EmptyState className="py-4">No grants or loans yet.</EmptyState>
                 ) : (
                   <ul className="grid gap-2">
                     {funds.map((f) => (
@@ -102,7 +102,7 @@ export default async function BudgetPage({ params }: PageProps<"/budgets/[budget
             </CardContent>
           </Card>
           {financeData && (
-            <Card className="content-start">
+            <Card>
               <CardHeader><CardTitle>Fund this budget</CardTitle></CardHeader>
               <CardContent>
                 <FundingForms budgetId={budget.budget_id} today={singaporeToday()} accounts={financeData.accounts}
@@ -111,14 +111,14 @@ export default async function BudgetPage({ params }: PageProps<"/budgets/[budget
               </CardContent>
             </Card>
           )}
-        </div>
+        </Split>
       )}
-      <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <Split>
         <Card>
           <CardHeader><CardTitle>Claims</CardTitle></CardHeader>
           <CardContent><ClaimsTable claims={claims} showClaimant empty="No claims against this budget yet." /></CardContent>
         </Card>
-        <Card className="content-start">
+        <Card>
           <CardHeader><CardTitle>Spend guidelines</CardTitle></CardHeader>
           <CardContent className="grid gap-3">
             {guidelines.map((g) => {
@@ -138,10 +138,11 @@ export default async function BudgetPage({ params }: PageProps<"/budgets/[budget
                 </div>
               );
             })}
-            {guidelines.length === 0 && <p className="text-sm text-ink-soft">No categories provisioned.</p>}
+            {guidelines.length === 0 && <EmptyState className="py-4">No categories provisioned.</EmptyState>}
           </CardContent>
         </Card>
-      </div>
+      </Split>
+      </Stack>
     </>
   );
 }
