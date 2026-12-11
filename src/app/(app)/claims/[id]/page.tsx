@@ -33,11 +33,13 @@ const EVENT_LABEL: Record<Exclude<ClaimEvent["action"], "paid">, string> = {
   edited: "Disbursement corrected by Finance",
 };
 // 'paid' (the database's word) reads as the glossary's: a claimant is reimbursed, an invoice settled,
-// or the card paid it (0014). A direct payment is recorded by Finance, not submitted.
-function eventLabel(action: ClaimEvent["action"], c: Pick<Claim, "kind" | "direct" | "paid_by_card">) {
-  if (action === "paid") return c.paid_by_card ? "Paid by card" : c.kind === "invoice" ? "Settled" : "Reimbursed";
-  if (action === "submitted" && c.direct) return "Recorded by Finance";
-  return EVENT_LABEL[action];
+// or the card paid it (0014). Each payment is labelled by how it was recorded then (its note starts
+// "Debit card · "): a later correction to or from card is its own 'edited' entry. A direct payment
+// is recorded by Finance, not submitted.
+function eventLabel(e: Pick<ClaimEvent, "action" | "note">, c: Pick<Claim, "kind" | "direct">) {
+  if (e.action === "paid") return e.note?.startsWith("Debit card · ") ? "Paid by card" : c.kind === "invoice" ? "Settled" : "Reimbursed";
+  if (e.action === "submitted" && c.direct) return "Recorded by Finance";
+  return EVENT_LABEL[e.action];
 }
 
 export default async function ClaimPage({ params, searchParams }: PageProps<"/claims/[id]">) {
@@ -152,10 +154,12 @@ export default async function ClaimPage({ params, searchParams }: PageProps<"/cl
                 )}
                 {claim.direct ? (
                   <Item label="Paid by">{claim.paid_by_card ? "Normal's debit card" : "Bank transfer by Finance"}</Item>
+                ) : claim.paid_by_card ? (
+                  // The card paid the shop or vendor: no money went to the payout details given.
+                  <Item label="Paid by">Normal&apos;s debit card</Item>
                 ) : (
                   <Item label="Pay to">{claim.payout_type ? `${PAYOUT_LABEL[claim.payout_type]} · ${claim.payout_masked}` : (claim.kind === "invoice" ? "Settled before this app" : "Reimbursed before this app")}</Item>
                 )}
-                {!claim.direct && claim.paid_by_card && <Item label="Paid by">Normal&apos;s debit card</Item>}
                 <Item label="Description" className="sm:col-span-2"><p className="whitespace-pre-wrap">{claim.description}</p></Item>
                 {claim.rejection_reason && <Item label="Reason for rejection" className="sm:col-span-2">{claim.rejection_reason}</Item>}
               </dl>
@@ -287,7 +291,7 @@ export default async function ClaimPage({ params, searchParams }: PageProps<"/cl
                       <Check className="size-3" />
                     </span>
                     <div>
-                      <div className="font-medium">{eventLabel(e.action, claim)}</div>
+                      <div className="font-medium">{eventLabel(e, claim)}</div>
                       <div className="text-xs text-ink-soft">{e.actor_name} · {formatDate(e.at)}</div>
                       {e.note && <div className="mt-1 rounded-lg bg-canvas px-2.5 py-1.5 text-xs">{e.note}</div>}
                     </div>

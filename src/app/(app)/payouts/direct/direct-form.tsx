@@ -42,7 +42,7 @@ export function DirectForm({ uid, today, budgets, provisions, categories, accoun
   async function addFiles(list: FileList | null) {
     setError(null);
     const chosen = Array.from(list ?? []);
-    if (!chosen.length || attaching) return;
+    if (!chosen.length || attaching || pending) return;
     if (files.length + chosen.length > 5) return setError("Attach at most 5 files.");
     setAttaching(true);
     try {
@@ -154,17 +154,17 @@ export function DirectForm({ uid, today, budgets, provisions, categories, accoun
             {files.map((f, i) => (
               <div key={`${f.name}-${i}`} className="flex items-center justify-between gap-2 rounded-xl border border-line px-3 py-2 text-sm">
                 <span className="truncate">{f.name}</span>
-                <button type="button" aria-label={`Remove ${f.name}`} className="text-ink-soft hover:text-ink"
+                <button type="button" aria-label={`Remove ${f.name}`} disabled={pending || attaching} className="text-ink-soft hover:text-ink disabled:opacity-50"
                   onClick={() => setFiles((current) => current.filter((_, n) => n !== i))}>
                   <X className="size-4" />
                 </button>
               </div>
             ))}
             {files.length < 5 && (
-              <label aria-disabled={attaching} className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-ink/25 bg-canvas/60 px-4 py-4 text-sm hover:bg-canvas aria-disabled:pointer-events-none aria-disabled:opacity-50">
+              <label aria-disabled={attaching || pending} className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-ink/25 bg-canvas/60 px-4 py-4 text-sm hover:bg-canvas aria-disabled:pointer-events-none aria-disabled:opacity-50">
                 <Paperclip className="size-4 text-brand-deep" />
                 <span className="font-medium">{attaching ? "Preparing files…" : "Add receipts"}</span>
-                <input type="file" multiple accept={ACCEPT_ATTR} className="sr-only" disabled={attaching}
+                <input type="file" multiple accept={ACCEPT_ATTR} className="sr-only" disabled={attaching || pending}
                   onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }} />
               </label>
             )}
