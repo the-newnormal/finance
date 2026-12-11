@@ -103,21 +103,35 @@ export async function decideClaim(id: string, approve: boolean, reason?: string)
 }
 
 // Records the disbursement and takes it off the chosen bank account's expected balance, in one database
-// transaction (mark_paid).
-export async function markPaid(id: string, reference: string, accountId: string): Promise<ActionResult> {
+// transaction (mark_paid). `byCard`: Finance paid the shop or vendor with Normal's debit card instead
+// of transferring the money (0014).
+export async function markPaid(id: string, reference: string, accountId: string, byCard = false): Promise<ActionResult> {
   await requireMember();
   if (!uuid.safeParse(id).success) return { ok: false, error: "Claim not found." };
   if (!uuid.safeParse(accountId).success) return { ok: false, error: "Choose the account it was disbursed from." };
   const supabase = await createClient();
   const { data, error } = await supabase
-    .rpc("mark_paid", { p_claim: id, p_reference: reference, p_account: accountId })
+    .rpc("mark_paid", { p_claim: id, p_reference: reference, p_account: accountId, p_by_card: byCard === true })
     .single<Outcome>();
   if (error) return refusal(error);
 
   const hi = `Hi ${data.claimant_name.split(" ")[0]},`;
   const amount = formatSGD(data.amount_cents);
   const claim = await kindOf(supabase, id);
-  if (claim?.kind === "invoice") {
+  if (byCard === true && claim) {
+    // No money goes to the claimant: the card paid the shop or vendor.
+    const what = claim.kind === "invoice" ? "invoice" : "claim";
+    await deliver(() => emailClaimant(data.claimant_id, {
+      subject: `Your ${what} for ${amount} has been paid by card`,
+      badge: { label: "Paid by card", tone: "paid" },
+      heading: `We've paid this with Normal's debit card`,
+      paragraphs: claim.kind === "invoice"
+        ? [hi, `We've paid ${claim.vendor_name} ${amount} with Normal's debit card, settling the invoice you submitted.`]
+        : [hi, `Finance paid for this with Normal's debit card, so no reimbursement will be sent to you for it. If you paid for it yourself as well, let Finance know.`],
+      details: claimDetails({ description: claim.description, vendor: claim.kind === "invoice" ? claim.vendor_name : null, amount, budget: data.budget_name }),
+      link: { href: `/claims/${id}`, label: `View ${what}` },
+    }));
+  } else if (claim?.kind === "invoice") {
     await deliver(() => emailClaimant(data.claimant_id, {
       subject: `Your invoice for ${amount} has been settled`,
       badge: { label: "Settled", tone: "paid" },
@@ -142,7 +156,20 @@ export async function markPaid(id: string, reference: string, accountId: string)
   return { ok: true };
 }
 
-// Adds receipts to an imported claim (attach_claim_files: Finance only, imported claims only, the
+// Corrects how a claim already paid was paid: by Normal's debit card or by transfer
+// (set_paid_by_card: Finance only, with a reason its history keeps). No email: nothing new was paid.
+export async function setPaidByCard(id: string, byCard: boolean, reason: string): Promise<ActionResult> {
+  await requireMember();
+  if (!uuid.safeParse(id).success) return { ok: false, error: "Claim not found." };
+  if (reason.trim().length > 300) return { ok: false, error: "Keep the reason under 300 characters." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_paid_by_card", { p_claim: id, p_by_card: byCard === true, p_reason: reason });
+  if (error) return refusal(error);
+  revalidatePath(`/claims/${id}`);
+  return { ok: true };
+}
+
+// Adds receipts to an imported claim or a direct payment (attach_claim_files: Finance only, the
 // caller's own uploads).
 export async function attachClaimFiles(id: string, paths: string[]): Promise<ActionResult> {
   await requireMember();
@@ -154,5 +181,6 @@ export async function attachClaimFiles(id: string, paths: string[]): Promise<Act
   const { error } = await supabase.rpc("attach_claim_files", { p_claim: id, p_paths: paths });
   if (error) return refusal(error);
   revalidatePath(`/claims/${id}`);
+  revalidatePath("/payouts/missing");
   return { ok: true };
 }

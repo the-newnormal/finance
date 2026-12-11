@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
     [claims, budgets, categories, events] = await Promise.all([
       fetchAll((from, to) => {
         let q = supabase.from("claims")
-          .select("id, created_at, kind, status, claimant_name, budget_id, category_id, expense_date, vendor_name, due_date, description, amount_cents, payout_type, payment_reference, items");
+          .select("id, created_at, kind, status, claimant_name, budget_id, category_id, expense_date, vendor_name, due_date, description, amount_cents, payout_type, payment_reference, items, direct, paid_by_card");
         if (f.divisionId) q = q.eq("division_id", f.divisionId);
         if (f.budgetId) q = q.eq("budget_id", f.budgetId);
         if (f.status) q = q.eq("status", f.status);
@@ -74,10 +74,11 @@ export async function GET(request: NextRequest) {
       }),
     ]
     : [
-      ["id", "submitted", "kind", "status", "claimant", "budget", "category_group", "category", "purchase_date", "vendor", "due_date", "description", "amount_sgd", "payout_method", "paid_on", "payment_ref"],
+      ["id", "submitted", "kind", "status", "claimant", "budget", "category_group", "category", "purchase_date", "vendor", "due_date", "description", "amount_sgd", "payout_method", "paid_on", "payment_ref", "paid_with", "direct_payment"],
       ...claims.map((c) => [
         c.id, singaporeDate(c.created_at), c.kind, c.status, c.claimant_name, budget.get(c.budget_id) ?? "", catGroup.get(c.category_id) ?? "", cat.get(c.category_id) ?? "",
         c.expense_date ?? "", c.vendor_name ?? "", c.due_date ?? "", c.description, (Number(c.amount_cents) / 100).toFixed(2), c.payout_type ?? "", paidOn.get(c.id) ?? "", c.payment_reference ?? "",
+        c.status === "paid" ? (c.paid_by_card ? "card" : "transfer") : "", c.direct ? "yes" : "no",
       ]),
     ];
   const csv = rows.map((r) => r.map((v) => csvCell(String(v))).join(",")).join("\r\n");

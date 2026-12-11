@@ -16,7 +16,7 @@ import { rejectionReason } from "@/lib/receipt-fixes";
 import { requireMember } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { CLAIM_COLUMNS, isFinance, PAYOUT_LABEL, type Claim, type ClaimEvent, type Member, type ReceiptCheck } from "@/lib/types";
-import { AttachFiles, MarkPaidForm, ReviewActions } from "./claim-actions";
+import { AttachFiles, MarkPaidForm, PaidByCorrection, ReviewActions } from "./claim-actions";
 import { ReceiptCheckPanel } from "./receipt-check-panel";
 
 export const metadata = { title: "Claim" };
@@ -32,9 +32,15 @@ const EVENT_LABEL: Record<Exclude<ClaimEvent["action"], "paid">, string> = {
   rejected: "Rejected",
   edited: "Disbursement corrected by Finance",
 };
-// 'paid' (the database's word) reads as the glossary's: a claimant is reimbursed, an invoice settled.
-const eventLabel = (action: ClaimEvent["action"], kind: Claim["kind"]) =>
-  action === "paid" ? (kind === "invoice" ? "Settled" : "Reimbursed") : EVENT_LABEL[action];
+// 'paid' (the database's word) reads as the glossary's: a claimant is reimbursed, an invoice settled,
+// or the card paid it (0014). Each payment is labelled by how it was recorded then (its note starts
+// "Debit card · "): a later correction to or from card is its own 'edited' entry. A direct payment
+// is recorded by Finance, not submitted.
+function eventLabel(e: Pick<ClaimEvent, "action" | "note">, c: Pick<Claim, "kind" | "direct">) {
+  if (e.action === "paid") return e.note?.startsWith("Debit card · ") ? "Paid by card" : c.kind === "invoice" ? "Settled" : "Reimbursed";
+  if (e.action === "submitted" && c.direct) return "Recorded by Finance";
+  return EVENT_LABEL[e.action];
+}
 
 export default async function ClaimPage({ params, searchParams }: PageProps<"/claims/[id]">) {
   const [{ id }, { submitted, unsaved }] = await Promise.all([params, searchParams]);
@@ -52,7 +58,7 @@ export default async function ClaimPage({ params, searchParams }: PageProps<"/cl
     supabase.from("categories").select("name").eq("id", claim.category_id).maybeSingle(),
     supabase.from("claim_events").select("id, action, actor_name, note, at").eq("claim_id", claim.id).order("at").order("id"),
     // Signed as the viewer, so storage RLS decides; links last ten minutes.
-    // Imported claims may have no files yet.
+    // Imported claims and direct payments may have no files yet.
     claim.attachment_paths.length
       ? supabase.storage.from("receipts").createSignedUrls(claim.attachment_paths, 600)
       : { data: [] as { path: string | null; signedUrl: string }[], error: null },
@@ -117,22 +123,28 @@ export default async function ClaimPage({ params, searchParams }: PageProps<"/cl
           <Card>
             <CardHeader className="gap-3">
               <div className="flex flex-wrap items-center gap-3">
-                <StatusBadge status={claim.status} kind={claim.kind} />
+                <StatusBadge status={claim.status} kind={claim.kind} byCard={claim.paid_by_card} />
                 <span className="text-xs text-ink-soft">{ref}</span>
                 {claim.imported && <span className="rounded-full bg-ink/5 px-2 py-0.5 text-[11px] text-ink-soft">Imported</span>}
               </div>
               <div className="flex flex-wrap items-end justify-between gap-2">
                 <CardTitle className="text-3xl">{formatSGD(claim.amount_cents)}</CardTitle>
-                <span className="text-sm text-ink-soft">{claim.kind === "invoice" ? "Vendor invoice" : "Reimbursement"}</span>
+                <span className="text-sm text-ink-soft">{claim.direct ? "Direct payment" : claim.kind === "invoice" ? "Vendor invoice" : "Reimbursement"}</span>
               </div>
             </CardHeader>
             <CardContent>
               <dl className="grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
                 <Item label="Budget">{budget.data?.name ?? hiddenBudgetName(claim.division_id)}</Item>
                 <Item label="Category">{category.data?.name ?? "—"}</Item>
-                <Item label="Submitted by">{claim.claimant_name}</Item>
-                <Item label="Submitted">{formatDate(claim.created_at)}</Item>
-                {claim.kind === "invoice" ? (
+                <Item label={claim.direct ? "Recorded by" : "Submitted by"}>{claim.claimant_name}</Item>
+                <Item label={claim.direct ? "Recorded" : "Submitted"}>{formatDate(claim.created_at)}</Item>
+                {claim.direct ? (
+                  <>
+                    <Item label="Paid to">{claim.vendor_name}</Item>
+                    {/* Its 'paid' event, which a Bank correction of the date moves too (0014). */}
+                    <Item label="Date paid">{formatDate(((events.data ?? []) as ClaimEvent[]).findLast((e) => e.action === "paid")?.at)}</Item>
+                  </>
+                ) : claim.kind === "invoice" ? (
                   <>
                     <Item label="Vendor">{claim.vendor_name}</Item>
                     <Item label="Due">{claim.due_date ? formatDate(claim.due_date) : "—"}</Item>
@@ -140,7 +152,14 @@ export default async function ClaimPage({ params, searchParams }: PageProps<"/cl
                 ) : (
                   <Item label="Date of purchase">{claim.expense_date ? formatDate(claim.expense_date) : "—"}</Item>
                 )}
-                <Item label="Pay to">{claim.payout_type ? `${PAYOUT_LABEL[claim.payout_type]} · ${claim.payout_masked}` : (claim.kind === "invoice" ? "Settled before this app" : "Reimbursed before this app")}</Item>
+                {claim.direct ? (
+                  <Item label="Paid by">{claim.paid_by_card ? "Normal's debit card" : "Bank transfer by Finance"}</Item>
+                ) : claim.paid_by_card ? (
+                  // The card paid the shop or vendor: no money went to the payout details given.
+                  <Item label="Paid by">Normal&apos;s debit card</Item>
+                ) : (
+                  <Item label="Pay to">{claim.payout_type ? `${PAYOUT_LABEL[claim.payout_type]} · ${claim.payout_masked}` : (claim.kind === "invoice" ? "Settled before this app" : "Reimbursed before this app")}</Item>
+                )}
                 <Item label="Description" className="sm:col-span-2"><p className="whitespace-pre-wrap">{claim.description}</p></Item>
                 {claim.rejection_reason && <Item label="Reason for rejection" className="sm:col-span-2">{claim.rejection_reason}</Item>}
               </dl>
@@ -250,6 +269,18 @@ export default async function ClaimPage({ params, searchParams }: PageProps<"/cl
             </Card>
           )}
 
+          {may.correctPaidBy && (
+            <Card>
+              <CardHeader>
+                <CardTitle>How it was paid</CardTitle>
+                <CardDescription>{claim.paid_by_card ? "Paid with Normal's debit card." : "Paid by transfer."} Correct it if the bank statement says otherwise.</CardDescription>
+              </CardHeader>
+              <CardContent className="grid">
+                <PaidByCorrection claimId={claim.id} byCard={claim.paid_by_card} />
+              </CardContent>
+            </Card>
+          )}
+
           <Card>
             <CardHeader><CardTitle>History</CardTitle></CardHeader>
             <CardContent>
@@ -260,7 +291,7 @@ export default async function ClaimPage({ params, searchParams }: PageProps<"/cl
                       <Check className="size-3" />
                     </span>
                     <div>
-                      <div className="font-medium">{eventLabel(e.action, claim.kind)}</div>
+                      <div className="font-medium">{eventLabel(e, claim)}</div>
                       <div className="text-xs text-ink-soft">{e.actor_name} · {formatDate(e.at)}</div>
                       {e.note && <div className="mt-1 rounded-lg bg-canvas px-2.5 py-1.5 text-xs">{e.note}</div>}
                     </div>
@@ -308,7 +339,10 @@ function permissions(me: Member, c: Claim, ledDivisions: string[]) {
     decide: reviews || finalises,
     seePayout: isFinance(me) && (c.status === "pending_finance" || c.status === "approved"),
     markPaid: isFinance(me) && c.status === "approved",
-    attach: isFinance(me) && c.imported && c.attachment_paths.length < 5,
+    // Paid by card or by transfer, corrected afterwards (set_paid_by_card checks again).
+    correctPaidBy: isFinance(me) && c.status === "paid",
+    // Claims allowed to start without files (0005, 0014) get them later.
+    attach: isFinance(me) && (c.imported || c.direct) && c.attachment_paths.length < 5,
     // The AI receipt check: whoever can decide the claim now runs one, and each reviewer sees only
     // their own. record_receipt_check checks again.
     seeCheck: isFinance(me) || me.role === "lead",

@@ -150,7 +150,7 @@ select lives_ok($$ insert into public.claims (budget_id, category_id, descriptio
   'an ordinary claim still goes in');
 select pg_temp.login('0a100000-0000-4000-8000-000000000001');
 select throws_ok($$ select public.attach_claim_files(pg_temp.claim('I ordinary'), array['0a100000-0000-4000-8000-000000000001/x/r.pdf']) $$,
-  'P0001', 'Only imported claims can have files added later.', 'only imported claims take files later');
+  'P0001', 'Only imported claims and direct payments can have files added later.', 'only imported claims and direct payments take files later');
 
 -- The reserve (0006): Finance can import a paid claim against it for anyone. That is how someone
 -- outside Finance is reimbursed from it, since they can't submit a claim against it themselves.

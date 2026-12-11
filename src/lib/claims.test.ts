@@ -18,7 +18,7 @@ const readable: Record<string, { id: string; name: string }[]> = {
 const row = (budget_id: string, division_id: string | null) => ({
   id: crypto.randomUUID(), kind: "reimbursement" as const, status: "paid" as const, claimant_name: "Vol One",
   description: "Taxi", amount_cents: 1500, vendor_name: null, created_at: "2026-02-01T00:00:00Z",
-  budget_id, category_id: CATEGORY, division_id,
+  budget_id, category_id: CATEGORY, division_id, direct: false, paid_by_card: false,
 });
 
 beforeEach(() => {

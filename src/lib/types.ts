@@ -127,13 +127,17 @@ export interface Claim {
   payment_reference: string | null;
   /** Paid before this app existed and imported by Finance (0005). */
   imported: boolean;
+  /** A bill Finance paid itself and recorded as already paid (0014); the claimant is who recorded it. */
+  direct: boolean;
+  /** Paid with Normal's debit card rather than a transfer (0014). */
+  paid_by_card: boolean;
   created_at: string;
   updated_at: string;
 }
 
 /** Every claims column the Data API may read (payout_enc is never granted). */
 export const CLAIM_COLUMNS =
-  "id, kind, status, claimant_id, claimant_name, division_id, budget_id, category_id, description, amount_cents, expense_date, vendor_name, due_date, attachment_paths, payout_type, payout_masked, rejection_reason, payment_reference, imported, created_at, updated_at";
+  "id, kind, status, claimant_id, claimant_name, division_id, budget_id, category_id, description, amount_cents, expense_date, vendor_name, due_date, attachment_paths, payout_type, payout_masked, rejection_reason, payment_reference, imported, direct, paid_by_card, created_at, updated_at";
 
 export type ClaimRuleScope = "all" | "reimbursement" | "invoice";
 
@@ -202,8 +206,12 @@ export const STATUS_LABEL: Record<ClaimStatus, string> = {
   paid: "Reimbursed or settled",
 };
 
-/** One claim's status in the glossary's words: Finance reimburses a claimant, settles a vendor invoice. */
-export function statusLabel(status: ClaimStatus, kind: ClaimKind): string {
+/**
+ * One claim's status in the glossary's words: Finance reimburses a claimant, settles a vendor invoice,
+ * or pays the shop or vendor with Normal's debit card (0014).
+ */
+export function statusLabel(status: ClaimStatus, kind: ClaimKind, byCard = false): string {
+  if (status === "paid" && byCard) return "Paid by card";
   if (status === "paid") return kind === "invoice" ? "Settled" : "Reimbursed";
   if (status === "approved") return kind === "invoice" ? "Approved · to be settled" : "Approved · to be reimbursed";
   return STATUS_LABEL[status];

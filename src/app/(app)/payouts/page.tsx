@@ -16,14 +16,17 @@ export const metadata = { title: "Disbursements" };
 export default async function PayoutsPage() {
   await requireFinance();
   const supabase = await createClient();
-  const [approved, divisions, budgets] = await Promise.all([
+  const [approved, divisions, budgets, missing] = await Promise.all([
     fetchAll((from, to) =>
       supabase.from("claims").select(ROW_COLUMNS).eq("status", "approved").order("created_at").order("id").range(from, to),
     ).then(withNames),
     // For the export's filters.
     fetchAll<Division>((from, to) => supabase.from("divisions").select("id, name").order("id").range(from, to)),
     fetchAll<Pick<Budget, "id" | "name">>((from, to) => supabase.from("budgets").select("id, name").order("id").range(from, to)),
+    // Claims still without a file (imported claims and direct payments), for the Missing attachments page.
+    supabase.from("claims").select("id", { count: "exact", head: true }).eq("attachment_paths", "{}"),
   ]);
+  if (missing.error) throw new Error(`missing attachments count failed: ${missing.error.code}`);
   const byName = <T extends { name: string }>(rows: T[]) => rows.sort((x, y) => x.name.localeCompare(y.name));
   const reimbursements = approved.filter((c) => c.kind === "reimbursement");
   const invoices = approved.filter((c) => c.kind === "invoice");
@@ -33,9 +36,11 @@ export default async function PayoutsPage() {
     <>
       <PageHeader
         title="Disbursements"
-        description="Approved claims waiting to be disbursed. Open one for its PayNow QR code, make the transfer, then record the disbursement and its bank reference."
+        description="Approved claims waiting to be disbursed. Open one for its PayNow QR code, make the transfer (or pay with Normal's debit card), then record the disbursement and its bank reference."
         action={
           <div className="flex flex-wrap gap-2">
+            <Button asChild><Link href="/payouts/direct">Record a direct payment</Link></Button>
+            <Button asChild variant="outline"><Link href="/payouts/missing">Missing attachments{missing.count ? ` (${missing.count})` : ""}</Link></Button>
             <Button asChild variant="outline"><Link href="/payouts/import">Import past claims</Link></Button>
             <Button asChild variant="outline"><a href="#export">Export claims (CSV)</a></Button>
           </div>
