@@ -78,6 +78,7 @@ export function MarkPaidForm({ claimId, accounts }: {
   const [pending, start] = useTransition();
   const [ref, setRef] = useState("");
   const [account, setAccount] = useState(accounts.length === 1 ? accounts[0].id : "");
+  const [byCard, setByCard] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
     <form
@@ -85,21 +86,28 @@ export function MarkPaidForm({ claimId, accounts }: {
       onSubmit={(e) => {
         e.preventDefault();
         start(async () => {
-          const res = await markPaid(claimId, ref, account);
+          const res = await markPaid(claimId, ref, account, byCard);
           if (!res.ok) setError(res.error);
           else router.refresh();
         });
       }}
     >
       {error && <Alert>{error}</Alert>}
-      <Field label="Disbursed from" hint="Its expected balance on the Bank page goes down by this amount.">
+      <Field label="Paid by" hint={byCard ? "Finance paid the shop or vendor with Normal's debit card, so nothing is sent to the claimant." : undefined}>
+        <Select value={byCard ? "card" : "transfer"} onChange={(e) => setByCard(e.target.value === "card")}>
+          <option value="transfer">Transfer (PayNow or bank)</option>
+          <option value="card">Normal&apos;s debit card</option>
+        </Select>
+      </Field>
+      <Field label={byCard ? "Card's bank account" : "Disbursed from"} hint="Its expected balance on the Bank page goes down by this amount.">
         <Select value={account} onChange={(e) => setAccount(e.target.value)} required>
           <option value="" disabled>Choose an account…</option>
           {accounts.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
         </Select>
       </Field>
       {!accounts.length && <Alert tone="info">Add the bank accounts on the Bank page first.</Alert>}
-      <Field label="Bank transaction reference" hint="Once you've made the transfer, record it here. The claimant gets an e-mail.">
+      <Field label="Bank transaction reference"
+        hint={byCard ? "The card transaction's reference on the bank statement. The claimant gets an e-mail." : "Once you've made the transfer, record it here. The claimant gets an e-mail."}>
         <Input value={ref} onChange={(e) => setRef(e.target.value)} required />
       </Field>
       <Button type="submit" disabled={pending || !accounts.length}>{pending ? "Saving…" : "Record disbursement"}</Button>
@@ -107,7 +115,7 @@ export function MarkPaidForm({ claimId, accounts }: {
   );
 }
 
-/** Finance adds receipts to an imported claim: uploaded to their own folder, then attached. */
+/** Finance adds receipts to an imported claim or a direct payment: uploaded to their own folder, then attached. */
 export function AttachFiles({ claimId, uid, room }: { claimId: string; uid: string; room: number }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);

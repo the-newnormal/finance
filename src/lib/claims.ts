@@ -4,9 +4,9 @@ import { fetchAll } from "@/lib/fetch-all";
 import { createClient } from "@/lib/supabase/server";
 import type { Claim } from "@/lib/types";
 
-export const ROW_COLUMNS = "id, kind, status, claimant_name, description, amount_cents, vendor_name, created_at, budget_id, category_id, division_id";
+export const ROW_COLUMNS = "id, kind, status, claimant_name, description, amount_cents, vendor_name, created_at, budget_id, category_id, division_id, direct, paid_by_card";
 
-type Raw = Pick<Claim, "id" | "kind" | "status" | "claimant_name" | "description" | "amount_cents" | "vendor_name" | "created_at" | "budget_id" | "category_id" | "division_id">;
+type Raw = Pick<Claim, "id" | "kind" | "status" | "claimant_name" | "description" | "amount_cents" | "vendor_name" | "created_at" | "budget_id" | "category_id" | "division_id" | "direct" | "paid_by_card">;
 
 export { fetchAll };
 

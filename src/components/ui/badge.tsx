@@ -13,6 +13,6 @@ const tone: Record<ClaimStatus, string> = {
   rejected: "bg-orange/40 text-ink",
 };
 
-export function StatusBadge({ status, kind }: { status: ClaimStatus; kind: ClaimKind }) {
-  return <Badge className={tone[status]}>{statusLabel(status, kind)}</Badge>;
+export function StatusBadge({ status, kind, byCard = false }: { status: ClaimStatus; kind: ClaimKind; byCard?: boolean }) {
+  return <Badge className={tone[status]}>{statusLabel(status, kind, byCard)}</Badge>;
 }

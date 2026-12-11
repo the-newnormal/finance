@@ -28,7 +28,7 @@ select ok(not has_column_privilege('authenticated', 'public.claims', 'payout_enc
 select ok(has_column_privilege('authenticated', 'public.claims', 'payout_enc', 'insert'), 'claims: payout_enc is written on submit');
 select ok(not has_column_privilege('authenticated', 'public.claims', c, 'insert'), format('claims: %s is not the claimant''s to set', c))
 from unnest(array['status', 'claimant_id', 'claimant_name', 'division_id', 'rejection_reason', 'payment_reference',
-                  'created_at', 'updated_at']) c;
+                  'created_at', 'updated_at', 'imported', 'direct', 'paid_by_card']) c;
 select ok(not has_table_privilege('authenticated', 'public.claim_events', p), format('claim_events: no %s', p))
 from unnest(array['insert', 'update', 'delete']) p;
 
@@ -87,7 +87,8 @@ from unnest(array['public.add_member(uuid, text, text, public.member_role, uuid[
                   'public.add_bank_account(text, text, text, bigint, date)',
                   'public.record_bank_entry(uuid, public.bank_entry_kind, bigint, date, text, bigint)',
                   'public.transfer_between_accounts(uuid, uuid, bigint, date, text)',
-                  'public.mark_paid(uuid, text, uuid)',
+                  'public.mark_paid(uuid, text, uuid, boolean)',
+                  'public.record_direct_payment(uuid, uuid, text, text, bigint, date, boolean, uuid, text, text[], uuid)',
                   'public.edit_bank_entry(bigint, uuid, bigint, date, text, text, text, jsonb)',
                   'public.import_paid_claims(jsonb)',
                   'public.attach_claim_files(uuid, text[])',

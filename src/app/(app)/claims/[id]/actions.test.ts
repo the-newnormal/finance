@@ -168,7 +168,7 @@ describe("markPaid", () => {
   it("records the payment and tells the claimant", async () => {
     returns({ data: { ...outcome, status: "paid" } });
     expect(await markPaid(ID, "TXN-1", ACCOUNT)).toEqual({ ok: true });
-    expect(rpc).toHaveBeenCalledWith("mark_paid", { p_claim: ID, p_reference: "TXN-1", p_account: ACCOUNT });
+    expect(rpc).toHaveBeenCalledWith("mark_paid", { p_claim: ID, p_reference: "TXN-1", p_account: ACCOUNT, p_by_card: false });
     expect(sendEmail).toHaveBeenCalledWith("00000000-0000-4000-8000-000000000b01", expect.objectContaining({ subject: "You've been reimbursed $25.00" }));
   });
 
@@ -178,6 +178,22 @@ describe("markPaid", () => {
     await markPaid(ID, "TXN-1", ACCOUNT);
     expect(sent().subject).toBe("Your invoice for $25.00 has been settled");
     expect(sent().paragraphs.join(" ")).toContain("We've paid The Hall Pte Ltd $25.00, settling");
+  });
+
+  it("records a debit card payment and tells the claimant no money is coming to them", async () => {
+    returns({ data: { ...outcome, status: "paid" } });
+    await markPaid(ID, "CARD-1", ACCOUNT, true);
+    expect(rpc).toHaveBeenCalledWith("mark_paid", { p_claim: ID, p_reference: "CARD-1", p_account: ACCOUNT, p_by_card: true });
+    expect(sent().subject).toBe("Your claim for $25.00 has been paid by card");
+    expect(sent().paragraphs.join(" ")).toContain("no reimbursement will be sent to you");
+  });
+
+  it("tells the submitter of a vendor invoice paid by card that the vendor was paid", async () => {
+    returns({ data: { ...outcome, status: "paid" } });
+    claimRow.mockResolvedValue(invoice);
+    await markPaid(ID, "CARD-1", ACCOUNT, true);
+    expect(sent().subject).toBe("Your invoice for $25.00 has been paid by card");
+    expect(sent().paragraphs.join(" ")).toContain("We've paid The Hall Pte Ltd $25.00 with Normal's debit card");
   });
 
   it("needs the account it was paid from", async () => {
