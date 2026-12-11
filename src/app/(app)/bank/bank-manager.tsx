@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useState, useTransition } from "react";
+import { EmptyState, Figure, Stack } from "@/components/layout";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -98,7 +99,7 @@ export function BankManager({ accounts, entries, ledger, today, historyMissing =
   };
 
   return (
-    <div className="grid gap-6">
+    <Stack>
       <div className="grid gap-4 md:grid-cols-2">
         {accounts.map((a) => (
           <AccountCard key={a.account_id} account={a}
@@ -167,7 +168,7 @@ export function BankManager({ accounts, entries, ledger, today, historyMissing =
               </TBody>
             </Table>
           ) : (
-            <p className="py-8 text-center text-sm text-ink-soft">Nothing recorded yet.</p>
+            <EmptyState>Nothing recorded yet.</EmptyState>
           )}
           {(ledger.page > 0 || ledger.hasOlder) && (
             <div className="flex justify-center gap-2 pt-4">
@@ -177,7 +178,7 @@ export function BankManager({ accounts, entries, ledger, today, historyMissing =
           )}
         </CardContent>
       </Card>
-    </div>
+    </Stack>
   );
 }
 
@@ -282,7 +283,8 @@ function AccountCard({ account: a, onAdjust }: { account: Account; onAdjust: (ce
   const diff = signedDbs === null ? null : signedDbs - a.balance_cents;
 
   return (
-    <Card className={cn("p-5", !a.active && "opacity-60")}>
+    <Card className={cn(!a.active && "opacity-60")}>
+      <CardContent className="grid gap-4">
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="font-medium">{a.name}</div>
@@ -292,12 +294,10 @@ function AccountCard({ account: a, onAdjust }: { account: Account; onAdjust: (ce
           {a.active ? "Close" : "Reopen"}
         </Button>
       </div>
-      <div className="mt-3 text-xs uppercase tracking-wide text-ink-soft">Expected balance</div>
-      <div className="font-serif text-3xl font-semibold tabular-nums">{formatSGD(a.balance_cents)}</div>
-      <div className="text-xs text-ink-soft">Last entry {formatDate(a.last_entry_date)}</div>
-      {error && <Alert className="mt-3">{error}</Alert>}
+      <Figure label="Expected balance" value={formatSGD(a.balance_cents)} sub={`Last entry ${formatDate(a.last_entry_date)}`} />
+      {error && <Alert>{error}</Alert>}
       {a.active && (
-        <div className="mt-4 grid gap-2 border-t border-line pt-4">
+        <div className="grid gap-2 border-t border-line pt-4">
           <Field label="Balance in DBS iBanking" hint="Type it in to compare. Nothing is saved.">
             <Input inputMode="decimal" value={dbs} onChange={(e) => setDbs(e.target.value)} placeholder="0.00" />
           </Field>
@@ -314,6 +314,7 @@ function AccountCard({ account: a, onAdjust }: { account: Account; onAdjust: (ce
           {dbs.trim() !== "" && signedDbs === null && <p className="text-xs text-danger">Enter an amount like 12500.00.</p>}
         </div>
       )}
+      </CardContent>
     </Card>
   );
 }

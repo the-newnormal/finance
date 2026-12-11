@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, FileText } from "lucide-react";
+import { Check, FileText } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Alert } from "@/components/ui/alert";
@@ -18,6 +18,7 @@ import { createClient } from "@/lib/supabase/server";
 import { CLAIM_COLUMNS, isFinance, PAYOUT_LABEL, type Claim, type ClaimEvent, type Member, type ReceiptCheck } from "@/lib/types";
 import { AttachFiles, MarkPaidForm, PaidByCorrection, ReviewActions } from "./claim-actions";
 import { ReceiptCheckPanel } from "./receipt-check-panel";
+import { BackLink, EmptyState, Split, Stack } from "@/components/layout";
 
 export const metadata = { title: "Claim" };
 
@@ -103,14 +104,13 @@ export default async function ClaimPage({ params, searchParams }: PageProps<"/cl
 
   return (
     <>
-      <Link href={claim.claimant_id === me.id ? "/claims" : "/review"} className="mb-4 inline-flex items-center gap-1.5 text-sm text-ink-soft hover:text-ink">
-        <ArrowLeft className="size-4" /> Back
-      </Link>
-      {submitted && <Alert tone="success" className="mb-6">Thanks! Your claim has been submitted. We&apos;ll email you when it&apos;s approved.</Alert>}
-      {unsaved && <Alert className="mb-6">Your payout details couldn&apos;t be remembered for next time. You&apos;ll need to enter them again on your next claim.</Alert>}
+      <BackLink href={claim.claimant_id === me.id ? "/claims" : "/review"}>Back</BackLink>
+      <Stack>
+      {submitted && <Alert tone="success">Thanks! Your claim has been submitted. We&apos;ll email you when it&apos;s approved.</Alert>}
+      {unsaved && <Alert>Your payout details couldn&apos;t be remembered for next time. You&apos;ll need to enter them again on your next claim.</Alert>}
 
       {shortfall && (
-        <Alert className="mb-6">
+        <Alert>
           {shortfall.reserve ? "The reserve" : "This claim's budget"} is {formatSGD(shortfall.cents)} short
           {claim.status === "approved" ? " now that this claim is approved" : " of this claim's amount"}.
           {" "}This doesn&apos;t stop it, but check before disbursing.
@@ -118,8 +118,8 @@ export default async function ClaimPage({ params, searchParams }: PageProps<"/cl
         </Alert>
       )}
 
-      <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="grid content-start gap-6">
+      <Split>
+        <Stack>
           <Card>
             <CardHeader className="gap-3">
               <div className="flex flex-wrap items-center gap-3">
@@ -169,7 +169,7 @@ export default async function ClaimPage({ params, searchParams }: PageProps<"/cl
           <Card>
             <CardHeader><CardTitle>{claim.kind === "invoice" ? "Invoice" : "Receipts"}</CardTitle></CardHeader>
             <CardContent className="grid gap-3 sm:grid-cols-2">
-              {!claim.attachment_paths.length && <p className="text-sm text-ink-soft sm:col-span-2">No files yet.</p>}
+              {!claim.attachment_paths.length && <EmptyState className="py-4 sm:col-span-2">No files yet.</EmptyState>}
               {(files.data ?? []).map((f) => {
                 // Uploads are named <hex or digits>-<file>: show just the file.
                 const name = (f.path ?? "").split("/").pop()?.replace(/^[0-9a-f]+-/i, "") ?? "file";
@@ -208,9 +208,9 @@ export default async function ClaimPage({ params, searchParams }: PageProps<"/cl
               </CardContent>
             </Card>
           )}
-        </div>
+        </Stack>
 
-        <div className="grid content-start gap-6">
+        <Stack>
           {may.decide && (
             <Card>
               <CardHeader><CardTitle>{claim.status === "pending_finance" ? "Finance approval" : "Your review"}</CardTitle></CardHeader>
@@ -300,8 +300,9 @@ export default async function ClaimPage({ params, searchParams }: PageProps<"/cl
               </ol>
             </CardContent>
           </Card>
-        </div>
-      </div>
+        </Stack>
+      </Split>
+      </Stack>
     </>
   );
 }

@@ -4,6 +4,7 @@ import { requireMember } from "@/lib/session";
 import { isFinance, ROLE_LABEL } from "@/lib/types";
 import { EmailTest } from "./email-test";
 import { PasswordForm } from "./password-form";
+import { Stack } from "@/components/layout";
 
 export const metadata = { title: "Account" };
 
@@ -12,7 +13,8 @@ export default async function AccountPage() {
   return (
     <>
       <PageHeader title="Account" description={`${me.name} · ${me.email} · ${ROLE_LABEL[me.role]}`} />
-      <Card className="max-w-xl">
+      <Stack className="max-w-xl">
+      <Card>
         <CardHeader>
           <CardTitle>Password</CardTitle>
           <CardDescription>
@@ -23,7 +25,7 @@ export default async function AccountPage() {
         <CardContent><PasswordForm /></CardContent>
       </Card>
       {isFinance(me) && (
-        <Card className="mt-6 max-w-xl">
+        <Card>
           <CardHeader>
             <CardTitle>Claim emails</CardTitle>
             <CardDescription>
@@ -34,6 +36,7 @@ export default async function AccountPage() {
           <CardContent><EmailTest /></CardContent>
         </Card>
       )}
+      </Stack>
     </>
   );
 }

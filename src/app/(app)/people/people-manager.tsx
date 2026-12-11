@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/input";
 import { ROLE_LABEL, type Division, type Role } from "@/lib/types";
+import { Split } from "@/components/layout";
 
 type U = { id: string; name: string; email: string; role: Role; divisionIds: string[]; active: boolean };
 
@@ -67,7 +68,7 @@ export function PeopleManager({ people: users, divisions, meId }: { people: U[];
   const shown = users.filter((u) => (u.name + u.email).toLowerCase().includes(q.toLowerCase()));
 
   return (
-    <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-[minmax(0,1fr)_360px]">
+    <Split>
       <Card>
         <CardHeader className="flex-row items-center justify-between">
           <CardTitle>{users.length} people</CardTitle>
@@ -107,7 +108,7 @@ export function PeopleManager({ people: users, divisions, meId }: { people: U[];
         </CardContent>
       </Card>
 
-      <Card className="self-start">
+      <Card>
         <CardHeader>
           <CardTitle>Add a person</CardTitle>
           <CardDescription>They get an email with a sign-in link. After that, they sign in any time with their email address.</CardDescription>
@@ -125,6 +126,6 @@ export function PeopleManager({ people: users, divisions, meId }: { people: U[];
           </form>
         </CardContent>
       </Card>
-    </div>
+    </Split>
   );
 }

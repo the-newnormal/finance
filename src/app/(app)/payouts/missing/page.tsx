@@ -1,5 +1,3 @@
-import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
 import { ClaimsTable } from "@/components/claims-table";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -7,6 +5,7 @@ import { fetchAll, ROW_COLUMNS, withNames } from "@/lib/claims";
 import { formatSGD } from "@/lib/money";
 import { requireFinance } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
+import { BackLink } from "@/components/layout";
 
 export const metadata = { title: "Missing attachments" };
 
@@ -22,7 +21,7 @@ export default async function MissingAttachmentsPage() {
 
   return (
     <>
-      <Link href="/payouts" className="mb-4 inline-flex items-center gap-1.5 text-sm text-ink-soft hover:text-ink"><ArrowLeft className="size-4" /> Disbursements</Link>
+      <BackLink href="/payouts">Disbursements</BackLink>
       <PageHeader
         title="Missing attachments"
         description="Paid claims and direct payments that have no receipt or invoice yet. Open one and add its files: it leaves this list once it has one."

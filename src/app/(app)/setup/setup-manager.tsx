@@ -12,6 +12,7 @@ import { formatSGD, parseBudgetToCents } from "@/lib/money";
 import { CATEGORY_GROUP_LABEL, type Budget, type Category, type CategoryGroup, type Division } from "@/lib/types";
 import type { Result } from "../people/actions";
 import { addCategory, addDivision, saveBudget, setBudgetActive, setCategoryActive, setCategoryGroup } from "./actions";
+import { Split, Stack } from "@/components/layout";
 
 export type BudgetRow = Budget & { guidelines: { category_id: string; guideline_cents: number }[] };
 
@@ -37,15 +38,13 @@ export function SetupManager({ divisions, categories, budgets }: {
   divisions: Division[]; categories: Category[]; budgets: BudgetRow[];
 }) {
   return (
-    <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-[minmax(0,1fr)_340px]">
-      <div className="grid content-start gap-6">
-        <BudgetsCard budgets={budgets} divisions={divisions} categories={categories} />
-      </div>
-      <div className="grid content-start gap-6">
+    <Split>
+      <BudgetsCard budgets={budgets} divisions={divisions} categories={categories} />
+      <Stack>
         <NamedListCard title="Divisions" placeholder="New division" maxLength={80} items={divisions.map((d) => ({ ...d, active: true }))} add={addDivision} />
         <CategoriesCard categories={categories} />
-      </div>
-    </div>
+      </Stack>
+    </Split>
   );
 }
 

@@ -1,5 +1,3 @@
-import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { singaporeToday } from "@/lib/dates";
 import { fetchAll } from "@/lib/fetch-all";
@@ -8,6 +6,7 @@ import { requireFinance } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import type { Budget, Category } from "@/lib/types";
 import { DirectForm } from "./direct-form";
+import { BackLink } from "@/components/layout";
 
 export const metadata = { title: "Record a direct payment" };
 
@@ -32,7 +31,7 @@ export default async function DirectPaymentPage() {
 
   return (
     <>
-      <Link href="/payouts" className="mb-4 inline-flex items-center gap-1.5 text-sm text-ink-soft hover:text-ink"><ArrowLeft className="size-4" /> Disbursements</Link>
+      <BackLink href="/payouts">Disbursements</BackLink>
       <PageHeader
         title="Record a direct payment"
         description="A bill Finance has already paid with Normal's debit card or by bank transfer, such as a subscription. It counts against the budget's category straight away and comes off the bank account it was paid from."

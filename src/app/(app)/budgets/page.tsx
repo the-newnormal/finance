@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { BudgetBar } from "@/components/budget-bar";
 import { PageHeader } from "@/components/page-header";
-import { Card } from "@/components/ui/card";
+import { EmptyState, Figure, Stack } from "@/components/layout";
+import { Card, CardContent } from "@/components/ui/card";
 import { fetchAll } from "@/lib/fetch-all";
 import { formatSGD } from "@/lib/money";
 import { requireReviewer } from "@/lib/session";
@@ -32,44 +33,43 @@ export default async function BudgetsPage() {
   return (
     <>
       <PageHeader title="Budgets" description={isFinance(me) ? "Every division and budget." : "Budgets for the divisions you lead."} />
-      <Card className="mb-8 p-6">
-        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-          <span className="text-xs uppercase tracking-wide text-ink-soft">Total guidelines</span>
-          <span className="font-serif text-3xl font-semibold tabular-nums">{formatSGD(sum(budgets, "guideline_cents"))}</span>
-        </div>
-        <BudgetBar allocated={sum(budgets, "guideline_cents")} committed={sum(budgets, "approved_cents")} spent={sum(budgets, "paid_cents")} />
-      </Card>
+      <Stack>
+        <Card>
+          <CardContent className="grid gap-4">
+            <Figure label="Total guidelines" value={formatSGD(sum(budgets, "guideline_cents"))} />
+            <BudgetBar allocated={sum(budgets, "guideline_cents")} committed={sum(budgets, "approved_cents")} spent={sum(budgets, "paid_cents")} />
+          </CardContent>
+        </Card>
 
-      {reserve && (
-        <Link href="/reserve" className="mb-8 block">
-          <Card className="p-5 transition-shadow hover:shadow-md">
-            <div className="mb-3 flex items-start justify-between gap-3">
-              <div>
-                <div className="font-medium">Reserve</div>
-                <div className="text-xs text-ink-soft">Outside every division · Finance only</div>
+        {reserve && (
+          <Link href="/reserve" className="block">
+            <Card className="transition-shadow hover:shadow-md"><CardContent>
+              <div className="mb-3 flex items-start justify-between gap-3">
+                <div>
+                  <div className="font-medium">Reserve</div>
+                  <div className="text-xs text-ink-soft">Outside every division · Finance only</div>
+                </div>
+                <div className="text-right">
+                  <div className={`font-serif text-lg font-semibold tabular-nums ${Number(reserve.available_cents) < 0 ? "text-danger" : ""}`}>{formatSGD(Number(reserve.available_cents))}</div>
+                  <div className="text-xs text-ink-soft">in reserve{Number(reserve.lent_out_cents) > 0 && ` · ${formatSGD(Number(reserve.lent_out_cents))} on loan`}</div>
+                </div>
               </div>
-              <div className="text-right">
-                <div className={`font-serif text-lg font-semibold tabular-nums ${Number(reserve.available_cents) < 0 ? "text-danger" : ""}`}>{formatSGD(Number(reserve.available_cents))}</div>
-                <div className="text-xs text-ink-soft">in reserve{Number(reserve.lent_out_cents) > 0 && ` · ${formatSGD(Number(reserve.lent_out_cents))} on loan`}</div>
-              </div>
-            </div>
-            <BudgetBar allocated={Number(reserve.funded_cents)} committed={Number(reserve.approved_cents)} spent={Number(reserve.paid_cents)} loaned={Number(reserve.lent_out_cents)} />
-          </Card>
-        </Link>
-      )}
+              <BudgetBar allocated={Number(reserve.funded_cents)} committed={Number(reserve.approved_cents)} spent={Number(reserve.paid_cents)} loaned={Number(reserve.lent_out_cents)} />
+            </CardContent></Card>
+          </Link>
+        )}
 
-      {groups.length === 0 && <p className="text-ink-soft">No budgets yet.</p>}
-      <div className="grid gap-8">
+        {groups.length === 0 && <EmptyState>No budgets yet.</EmptyState>}
         {groups.map(({ division, budgets }) => (
           <section key={division.id}>
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="font-serif text-2xl font-semibold">{division.name}</h2>
               <span className="text-sm text-ink-soft tabular-nums">{formatSGD(sum(budgets, "guideline_cents"))} across {budgets.length} {budgets.length === 1 ? "budget" : "budgets"}</span>
             </div>
-            <div className="grid gap-3 md:grid-cols-2">
+            <div className="grid gap-4 md:grid-cols-2">
               {budgets.map((b) => (
-                <Link key={b.budget_id} href={`/budgets/${b.budget_id}`}>
-                  <Card className="p-5 transition-shadow hover:shadow-md">
+                <Link key={b.budget_id} href={`/budgets/${b.budget_id}`} className="block">
+                  <Card className="h-full transition-shadow hover:shadow-md"><CardContent>
                     <div className="mb-3 flex items-start justify-between gap-3">
                       <div>
                         <div className="font-medium">{b.name}</div>
@@ -89,13 +89,13 @@ export default async function BudgetsPage() {
                       )}
                     </div>
                     <BudgetBar allocated={Number(b.guideline_cents)} committed={Number(b.approved_cents)} spent={Number(b.paid_cents)} />
-                  </Card>
+                  </CardContent></Card>
                 </Link>
               ))}
             </div>
           </section>
         ))}
-      </div>
+      </Stack>
     </>
   );
 }

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EmptyState } from "@/components/layout";
 import { StatusBadge } from "@/components/ui/badge";
 import { Table, TBody, TD, TH, THead } from "@/components/ui/table";
 import { formatDate, formatSGD } from "@/lib/money";
@@ -10,7 +11,7 @@ export type ClaimRow = Pick<
 > & Partial<Pick<Claim, "direct" | "paid_by_card">> & { budgetName: string; categoryName: string };
 
 export function ClaimsTable({ claims, showClaimant = false, empty }: { claims: ClaimRow[]; showClaimant?: boolean; empty: string }) {
-  if (!claims.length) return <p className="px-1 py-8 text-center text-sm text-ink-soft">{empty}</p>;
+  if (!claims.length) return <EmptyState>{empty}</EmptyState>;
   return (
     <Table>
       <THead>
