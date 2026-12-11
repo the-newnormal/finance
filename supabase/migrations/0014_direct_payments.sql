@@ -10,7 +10,8 @@
 --
 -- An approved claim may also be disbursed by debit card (mark_paid's p_by_card): Finance paid the
 -- shop or vendor with the card instead of transferring the money. claims.paid_by_card says so,
--- whoever reads the claim sees it, and its email says so.
+-- whoever reads the claim sees it, and its email says so. A claim already paid can be corrected to
+-- (or back from) paid by card with set_paid_by_card, with a reason its history keeps.
 
 alter table public.claims add column direct boolean not null default false;
 alter table public.claims add column paid_by_card boolean not null default false;
@@ -261,9 +262,48 @@ begin
   update public.claims c set attachment_paths = c.attachment_paths || p_paths, updated_at = now() where c.id = p_claim;
 end $$;
 
+-- ---------------------------------------------------------------------------------------------
+-- Corrects how a claim already paid was paid: by Normal's debit card, or not (a transfer). For a
+-- claim recorded as reimbursed or settled by transfer that the card in fact paid (an imported one
+-- too), and back again if that was a mistake. Finance only, always with a reason, which the claim's
+-- history keeps as an 'edited' event (as ledger corrections do, 0009). The amount, date and account
+-- are corrected on the Bank page (edit_bank_entry), not here.
+-- ---------------------------------------------------------------------------------------------
+create function public.set_paid_by_card(p_claim uuid, p_by_card boolean, p_reason text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  v_me public.members := private.finance_me();
+  v_claim public.claims;
+  v_reason text := btrim(coalesce(p_reason, ''));
+begin
+  select * into v_claim from public.claims c where c.id = p_claim for update;
+  if v_claim.id is null then
+    raise exception 'Claim not found.' using errcode = 'P0002';
+  end if;
+  if v_claim.status <> 'paid' then
+    raise exception 'Only a claim already paid can have how it was paid corrected.';
+  end if;
+  if p_by_card is null then
+    raise exception 'Choose how it was paid.';
+  end if;
+  if v_claim.paid_by_card = p_by_card then
+    raise exception 'Nothing has changed.';
+  end if;
+  if length(v_reason) not between 3 and 300 then
+    raise exception 'Give a reason for the correction (3 to 300 characters).';
+  end if;
+  update public.claims c set paid_by_card = p_by_card, updated_at = now() where c.id = v_claim.id;
+  -- The account is never named here: the claim's history is the claimant's to see.
+  insert into public.claim_events (claim_id, actor_id, actor_name, action, note)
+  values (v_claim.id, v_me.id, v_me.name, 'edited',
+    case when p_by_card then 'Corrected to paid by debit card: ' else 'Corrected to paid by transfer: ' end || v_reason);
+end $$;
+
 revoke all on function public.record_direct_payment(uuid, uuid, text, text, bigint, date, boolean, uuid, text, text[], uuid),
   public.mark_paid(uuid, text, uuid, boolean),
+  public.set_paid_by_card(uuid, boolean, text),
   public.attach_claim_files(uuid, text[]) from public, anon;
 grant execute on function public.record_direct_payment(uuid, uuid, text, text, bigint, date, boolean, uuid, text, text[], uuid),
   public.mark_paid(uuid, text, uuid, boolean),
+  public.set_paid_by_card(uuid, boolean, text),
   public.attach_claim_files(uuid, text[]) to authenticated;

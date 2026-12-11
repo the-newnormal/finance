@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { emailClaimant as sendEmail, emailReviewers } from "@/lib/notify";
 import { createClient } from "@/lib/supabase/server";
-import { decideClaim, markPaid } from "./actions";
+import { decideClaim, markPaid, setPaidByCard } from "./actions";
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/session", () => ({ requireMember: vi.fn(async () => ({ id: "me" })) }));
@@ -198,6 +198,25 @@ describe("markPaid", () => {
 
   it("needs the account it was paid from", async () => {
     expect(await markPaid(ID, "TXN-1", "")).toEqual({ ok: false, error: "Choose the account it was disbursed from." });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("setPaidByCard", () => {
+  it("corrects a paid claim to paid by card, without emailing anyone", async () => {
+    rpc.mockResolvedValue({ data: null, error: null });
+    expect(await setPaidByCard(ID, true, "The statement shows the card")).toEqual({ ok: true });
+    expect(rpc).toHaveBeenCalledWith("set_paid_by_card", { p_claim: ID, p_by_card: true, p_reason: "The statement shows the card" });
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it("shows the database's own refusal", async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: "P0001", message: "Nothing has changed." } });
+    expect(await setPaidByCard(ID, false, "Undo")).toEqual({ ok: false, error: "Nothing has changed." });
+  });
+
+  it("refuses a reason over 300 characters without calling the database", async () => {
+    expect(await setPaidByCard(ID, true, "x".repeat(301))).toEqual({ ok: false, error: "Keep the reason under 300 characters." });
     expect(rpc).not.toHaveBeenCalled();
   });
 });

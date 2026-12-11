@@ -146,6 +146,36 @@ select is((select note from public.claim_events where claim_id = pg_temp.claim('
 select is((select amount_cents from public.bank_entries where claim_id = pg_temp.claim('D lead sub')), -2000::bigint,
   'and it comes off the account');
 
+-- ---------- a claim already paid by transfer, corrected to paid by card ----------
+insert into public.claims (budget_id, category_id, description, amount_cents, attachment_paths, payout_type, payout_masked, payout_enc, submission_id)
+select '0e400000-0000-4000-8000-000000000001', '0e300000-0000-4000-8000-000000000001', 'D fin transfer', 3000,
+       array['0e100000-0000-4000-8000-000000000001/x/r.pdf'], 'bank', 'DBS •••• 1', 'v1.a.b.c', gen_random_uuid();
+select throws_ok($$ select public.set_paid_by_card(pg_temp.claim('D fin transfer'), true, 'Paid by card in fact') $$,
+  'P0001', 'Only a claim already paid can have how it was paid corrected.', 'not before it is paid');
+select lives_ok($$ select public.decide_claim(pg_temp.claim('D fin transfer'), true, null) $$, 'Finance approves its own claim');
+select lives_ok($$ select * from public.mark_paid(pg_temp.claim('D fin transfer'), 'TXN-0003', '0e500000-0000-4000-8000-000000000001') $$,
+  'and records it as paid by transfer');
+select throws_ok($$ select public.set_paid_by_card(pg_temp.claim('D fin transfer'), false, 'No change') $$,
+  'P0001', 'Nothing has changed.', 'a correction must change something');
+select throws_ok($$ select public.set_paid_by_card(pg_temp.claim('D fin transfer'), true, ' x ') $$,
+  'P0001', 'Give a reason for the correction (3 to 300 characters).', 'and give a reason');
+select lives_ok($$ select public.set_paid_by_card(pg_temp.claim('D fin transfer'), true, 'Statement shows the card paid') $$,
+  'Finance corrects a paid claim to paid by card');
+select results_eq($$ select status::text, paid_by_card from public.claims where description = 'D fin transfer' $$,
+  $$ values ('paid', true) $$, 'it is still paid, now by card');
+select is((select note from public.claim_events where claim_id = pg_temp.claim('D fin transfer') and action = 'edited'),
+  'Corrected to paid by debit card: Statement shows the card paid', 'its history keeps the correction and why');
+select is((select amount_cents from public.bank_entries where claim_id = pg_temp.claim('D fin transfer')), -3000::bigint,
+  'its payout is unchanged');
+select lives_ok($$ select public.set_paid_by_card(pg_temp.claim('D Zoom yearly'), true, 'Card, not transfer') $$,
+  'a direct payment can be corrected too');
+select lives_ok($$ select public.set_paid_by_card(pg_temp.claim('D Zoom yearly'), false, 'Undo: it was a transfer') $$,
+  'and corrected back');
+select pg_temp.login('0e100000-0000-4000-8000-000000000002');
+select throws_ok($$ select public.set_paid_by_card(pg_temp.claim('D lead sub'), false, 'Lead tries') $$,
+  '42501', 'Only Finance can do this.', 'only Finance corrects how a claim was paid');
+select pg_temp.login('0e100000-0000-4000-8000-000000000001');
+
 -- ---------- claims without files, for the Missing attachments page ----------
 select results_eq($$ select description from public.claims where cardinality(attachment_paths) = 0 order by description $$,
   $$ values ('D reserve sub') $$, 'Finance finds the claims still without files');

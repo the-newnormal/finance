@@ -89,6 +89,7 @@ from unnest(array['public.add_member(uuid, text, text, public.member_role, uuid[
                   'public.transfer_between_accounts(uuid, uuid, bigint, date, text)',
                   'public.mark_paid(uuid, text, uuid, boolean)',
                   'public.record_direct_payment(uuid, uuid, text, text, bigint, date, boolean, uuid, text, text[], uuid)',
+                  'public.set_paid_by_card(uuid, boolean, text)',
                   'public.edit_bank_entry(bigint, uuid, bigint, date, text, text, text, jsonb)',
                   'public.import_paid_claims(jsonb)',
                   'public.attach_claim_files(uuid, text[])',

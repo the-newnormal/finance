@@ -156,6 +156,19 @@ export async function markPaid(id: string, reference: string, accountId: string,
   return { ok: true };
 }
 
+// Corrects how a claim already paid was paid: by Normal's debit card or by transfer
+// (set_paid_by_card: Finance only, with a reason its history keeps). No email: nothing new was paid.
+export async function setPaidByCard(id: string, byCard: boolean, reason: string): Promise<ActionResult> {
+  await requireMember();
+  if (!uuid.safeParse(id).success) return { ok: false, error: "Claim not found." };
+  if (reason.trim().length > 300) return { ok: false, error: "Keep the reason under 300 characters." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_paid_by_card", { p_claim: id, p_by_card: byCard === true, p_reason: reason });
+  if (error) return refusal(error);
+  revalidatePath(`/claims/${id}`);
+  return { ok: true };
+}
+
 // Adds receipts to an imported claim or a direct payment (attach_claim_files: Finance only, the
 // caller's own uploads).
 export async function attachClaimFiles(id: string, paths: string[]): Promise<ActionResult> {

@@ -5,7 +5,7 @@ import { Paperclip } from "lucide-react";
 import { useState, useTransition } from "react";
 import { ACCEPT_ATTR, ACCEPTED, uploadable } from "@/lib/receipt-upload";
 import { createClient } from "@/lib/supabase/client";
-import { attachClaimFiles, decideClaim, markPaid } from "./actions";
+import { attachClaimFiles, decideClaim, markPaid, setPaidByCard } from "./actions";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
@@ -111,6 +111,49 @@ export function MarkPaidForm({ claimId, accounts }: {
         <Input value={ref} onChange={(e) => setRef(e.target.value)} required />
       </Field>
       <Button type="submit" disabled={pending || !accounts.length}>{pending ? "Saving…" : "Record disbursement"}</Button>
+    </form>
+  );
+}
+
+/** Finance corrects how a paid claim was paid: by Normal's debit card, or by transfer. */
+export function PaidByCorrection({ claimId, byCard }: { claimId: string; byCard: boolean }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const to = byCard ? "a transfer" : "Normal's debit card";
+  if (!open) {
+    return (
+      <Button size="sm" variant="outline" className="justify-self-start" onClick={() => setOpen(true)}>
+        {byCard ? "Change to paid by transfer…" : "Change to paid by debit card…"}
+      </Button>
+    );
+  }
+  return (
+    <form
+      className="grid gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        start(async () => {
+          setError(null);
+          const res = await setPaidByCard(claimId, !byCard, reason);
+          if (!res.ok) return setError(res.error);
+          setOpen(false);
+          setReason("");
+          router.refresh();
+        });
+      }}
+    >
+      {error && <Alert>{error}</Alert>}
+      <Field label="Reason" hint={`Records that ${to} paid it. The claim's history keeps the reason; the claimant isn't emailed.`}>
+        <Input value={reason} onChange={(e) => setReason(e.target.value)} minLength={3} maxLength={300} required
+          placeholder="e.g. The bank statement shows the card paid it" />
+      </Field>
+      <div className="flex gap-2">
+        <Button type="submit" size="sm" disabled={pending}>{pending ? "Saving…" : "Save correction"}</Button>
+        <Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+      </div>
     </form>
   );
 }

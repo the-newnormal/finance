@@ -16,7 +16,7 @@ import { rejectionReason } from "@/lib/receipt-fixes";
 import { requireMember } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { CLAIM_COLUMNS, isFinance, PAYOUT_LABEL, type Claim, type ClaimEvent, type Member, type ReceiptCheck } from "@/lib/types";
-import { AttachFiles, MarkPaidForm, ReviewActions } from "./claim-actions";
+import { AttachFiles, MarkPaidForm, PaidByCorrection, ReviewActions } from "./claim-actions";
 import { ReceiptCheckPanel } from "./receipt-check-panel";
 
 export const metadata = { title: "Claim" };
@@ -264,6 +264,18 @@ export default async function ClaimPage({ params, searchParams }: PageProps<"/cl
             </Card>
           )}
 
+          {may.correctPaidBy && (
+            <Card>
+              <CardHeader>
+                <CardTitle>How it was paid</CardTitle>
+                <CardDescription>{claim.paid_by_card ? "Paid with Normal's debit card." : "Paid by transfer."} Correct it if the bank statement says otherwise.</CardDescription>
+              </CardHeader>
+              <CardContent className="grid">
+                <PaidByCorrection claimId={claim.id} byCard={claim.paid_by_card} />
+              </CardContent>
+            </Card>
+          )}
+
           <Card>
             <CardHeader><CardTitle>History</CardTitle></CardHeader>
             <CardContent>
@@ -322,6 +334,8 @@ function permissions(me: Member, c: Claim, ledDivisions: string[]) {
     decide: reviews || finalises,
     seePayout: isFinance(me) && (c.status === "pending_finance" || c.status === "approved"),
     markPaid: isFinance(me) && c.status === "approved",
+    // Paid by card or by transfer, corrected afterwards (set_paid_by_card checks again).
+    correctPaidBy: isFinance(me) && c.status === "paid",
     // Claims allowed to start without files (0005, 0014) get them later.
     attach: isFinance(me) && (c.imported || c.direct) && c.attachment_paths.length < 5,
     // The AI receipt check: whoever can decide the claim now runs one, and each reviewer sees only
